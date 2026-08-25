@@ -50,12 +50,13 @@ validation_dataset = tf.keras.utils.image_dataset_from_directory(
 
 
 # --------------------------------------------------
-# 4. Get class names
+# 4. Class names
 # --------------------------------------------------
 
 class_names = train_dataset.class_names
 
 print("\nClasses detected:")
+
 for i, class_name in enumerate(class_names):
     print(i, "->", class_name)
 
@@ -65,13 +66,13 @@ print("\nNumber of classes:", NUM_CLASSES)
 
 
 # --------------------------------------------------
-# 5. Improve dataset performance
+# 5. Dataset performance
 # --------------------------------------------------
 
 AUTOTUNE = tf.data.AUTOTUNE
 
-train_dataset = train_dataset.prefetch(buffer_size=AUTOTUNE)
-validation_dataset = validation_dataset.prefetch(buffer_size=AUTOTUNE)
+train_dataset = train_dataset.prefetch(AUTOTUNE)
+validation_dataset = validation_dataset.prefetch(AUTOTUNE)
 
 
 # --------------------------------------------------
@@ -81,12 +82,12 @@ validation_dataset = validation_dataset.prefetch(buffer_size=AUTOTUNE)
 data_augmentation = tf.keras.Sequential([
     layers.RandomFlip("horizontal"),
     layers.RandomRotation(0.1),
-    layers.RandomZoom(0.1),
+    layers.RandomZoom(0.1)
 ])
 
 
 # --------------------------------------------------
-# 7. Build CNN model
+# 7. Lightweight CNN
 # --------------------------------------------------
 
 model = models.Sequential([
@@ -94,37 +95,36 @@ model = models.Sequential([
     # Data augmentation
     data_augmentation,
 
-    # Normalize pixels from 0-255 to 0-1
+    # Normalize pixels
     layers.Rescaling(1.0 / 255),
 
-    # CNN Layer 1
+    # CNN Block 1
+    layers.Conv2D(16, (3, 3), activation="relu"),
+    layers.MaxPooling2D(),
+
+    # CNN Block 2
     layers.Conv2D(32, (3, 3), activation="relu"),
     layers.MaxPooling2D(),
 
-    # CNN Layer 2
+    # CNN Block 3
     layers.Conv2D(64, (3, 3), activation="relu"),
     layers.MaxPooling2D(),
 
-    # CNN Layer 3
-    layers.Conv2D(128, (3, 3), activation="relu"),
-    layers.MaxPooling2D(),
+    # Much lighter than Flatten + Dense
+    layers.GlobalAveragePooling2D(),
 
-    # Convert feature maps to vector
-    layers.Flatten(),
+    # Small fully connected layer
+    layers.Dense(64, activation="relu"),
 
-    # Fully connected layer
-    layers.Dense(128, activation="relu"),
+    layers.Dropout(0.3),
 
-    # Prevent overfitting
-    layers.Dropout(0.5),
-
-    # Output layer
+    # Output
     layers.Dense(NUM_CLASSES, activation="softmax")
 ])
 
 
 # --------------------------------------------------
-# 8. Compile model
+# 8. Compile
 # --------------------------------------------------
 
 model.compile(
@@ -135,7 +135,7 @@ model.compile(
 
 
 # --------------------------------------------------
-# 9. Display model architecture
+# 9. Model summary
 # --------------------------------------------------
 
 print("\nModel architecture:\n")
@@ -144,11 +144,11 @@ model.summary()
 
 
 # --------------------------------------------------
-# 10. Train model
+# 10. Train
 # --------------------------------------------------
 
 print("\n===================================")
-print("STARTING CNN TRAINING")
+print("STARTING LIGHTWEIGHT CNN TRAINING")
 print("===================================\n")
 
 history = model.fit(
@@ -173,14 +173,20 @@ print(MODEL_PATH)
 
 
 # --------------------------------------------------
-# 12. Final accuracy
+# 12. Accuracy
 # --------------------------------------------------
 
 final_train_accuracy = history.history["accuracy"][-1]
 final_val_accuracy = history.history["val_accuracy"][-1]
 
-print("\nFinal Training Accuracy:",
-      round(final_train_accuracy * 100, 2), "%")
+print(
+    "\nFinal Training Accuracy:",
+    round(final_train_accuracy * 100, 2),
+    "%"
+)
 
-print("Final Validation Accuracy:",
-      round(final_val_accuracy * 100, 2), "%")
+print(
+    "Final Validation Accuracy:",
+    round(final_val_accuracy * 100, 2),
+    "%"
+)
