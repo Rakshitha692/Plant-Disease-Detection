@@ -69,7 +69,6 @@ def home():
 def predict():
 
     try:
-
         if "file" not in request.files:
             return render_template(
                 "index.html",
@@ -84,63 +83,39 @@ def predict():
                 error="Please select an image."
             )
 
-        # --------------------------------------------------
-        # Save uploaded image safely
-        # --------------------------------------------------
-
-        filename = secure_filename(file.filename)
-
+        # Save uploaded image
+        filename = file.filename
         image_path = UPLOAD_FOLDER / filename
-
         file.save(image_path)
 
         print("Image uploaded:", filename)
 
-        # --------------------------------------------------
-        # Open and preprocess image
-        # --------------------------------------------------
+        # Open image
+        image = Image.open(image_path).convert("RGB")
 
-        with Image.open(image_path) as image:
+        # Resize image
+        image = image.resize(IMAGE_SIZE)
 
-            image = image.convert("RGB")
-            image = image.resize(IMAGE_SIZE)
+        # Convert to NumPy array
+        image_array = np.array(image, dtype=np.float32)
 
-            image_array = np.asarray(
-                image,
-                dtype=np.float32
-            )
-
-        # Normalize image
+        # Normalize pixels
         image_array = image_array / 255.0
 
         # Add batch dimension
-        image_array = np.expand_dims(
-            image_array,
-            axis=0
-        )
-
-        print("Image preprocessing completed.")
-
-        # --------------------------------------------------
-        # Prediction
-        # --------------------------------------------------
+        image_array = np.expand_dims(image_array, axis=0)
 
         print("Starting prediction...")
 
+        # Prediction
         predictions = model.predict(
             image_array,
             verbose=0
         )
 
-        print("Prediction completed.")
+        print("Prediction completed!")
 
-        # --------------------------------------------------
-        # Get result
-        # --------------------------------------------------
-
-        predicted_index = int(
-            np.argmax(predictions[0])
-        )
+        predicted_index = int(np.argmax(predictions[0]))
 
         predicted_class = CLASS_NAMES[predicted_index]
 
@@ -148,18 +123,16 @@ def predict():
             predictions[0][predicted_index] * 100
         )
 
-        disease_name = (
-            predicted_class
-            .replace("___", " - ")
-            .replace("_", " ")
+        disease_name = predicted_class.replace(
+            "___",
+            " - "
+        ).replace(
+            "_",
+            " "
         )
 
         print("Prediction:", disease_name)
         print("Confidence:", confidence)
-
-        # --------------------------------------------------
-        # Display result
-        # --------------------------------------------------
 
         return render_template(
             "index.html",
@@ -170,12 +143,11 @@ def predict():
 
     except Exception as e:
 
-        print("ERROR DURING PREDICTION:")
-        print(str(e))
+        print("PREDICTION ERROR:", str(e))
 
         return render_template(
             "index.html",
-            error=f"Prediction error: {str(e)}"
+            error="Prediction failed. Please try another image."
         )
 
 # --------------------------------------------------
