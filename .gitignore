@@ -1,0 +1,30 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# TensorFlow/Keras temporary files
+*.h5.tmp
+
+# Flask uploaded images
+static/uploads/*
+
+# Keep the uploads folder
+!static/uploads/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python logs
+*.log

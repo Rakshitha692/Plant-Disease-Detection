@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Plant Disease Detection</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>🌱 Plant Disease Detection</h1>
+
+        <p class="subtitle">
+            Upload a plant leaf image to detect possible diseases
+        </p>
+
+        <form action="/predict"
+              method="POST"
+              enctype="multipart/form-data">
+
+            <div class="upload-box">
+
+                <label for="file">
+                    Choose Leaf Image
+                </label>
+
+                <input
+                    type="file"
+                    id="file"
+                    name="file"
+                    accept="image/*"
+                    required
+                >
+
+            </div>
+
+            <button type="submit">
+                🔍 Detect Disease
+            </button>
+
+        </form>
+
+
+        {% if error %}
+
+        <div class="error">
+            {{ error }}
+        </div>
+
+        {% endif %}
+
+
+        {% if prediction %}
+
+        <div class="result">
+
+            <h2>Prediction Result</h2>
+
+            <img
+                src="{{ image_path }}"
+                alt="Uploaded leaf"
+                class="leaf-image"
+            >
+
+            <h3>
+                {{ prediction }}
+            </h3>
+
+            <p>
+                Confidence:
+                <strong>{{ confidence }}%</strong>
+            </p>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</body>
+
+</html>
