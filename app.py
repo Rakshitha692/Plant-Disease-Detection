@@ -1,10 +1,18 @@
+import os
+
+# Limit TensorFlow CPU threads to reduce memory usage on Render
+os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
+os.environ["TF_NUM_INTEROP_THREADS"] = "1"
+os.environ["OMP_NUM_THREADS"] = "1"
+
 from flask import Flask, render_template, request
 import tensorflow as tf
 import numpy as np
 from PIL import Image
 from pathlib import Path
-import os
 
+tf.config.threading.set_intra_op_parallelism_threads(1)
+tf.config.threading.set_inter_op_parallelism_threads(1)
 # --------------------------------------------------
 # 1. Flask application
 # --------------------------------------------------
