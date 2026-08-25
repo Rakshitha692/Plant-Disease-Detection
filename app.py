@@ -1,26 +1,14 @@
-import os
-
-# Limit TensorFlow CPU threads to reduce memory usage on Render
-os.environ["TF_NUM_INTRAOP_THREADS"] = "1"
-os.environ["TF_NUM_INTEROP_THREADS"] = "1"
-os.environ["OMP_NUM_THREADS"] = "1"
-
 from flask import Flask, render_template, request
 import tensorflow as tf
 import numpy as np
 from PIL import Image
 from pathlib import Path
-
-tf.config.threading.set_intra_op_parallelism_threads(1)
-tf.config.threading.set_inter_op_parallelism_threads(1)
-# --------------------------------------------------
-# 1. Flask application
-# --------------------------------------------------
+import os
 
 app = Flask(__name__)
 
 # --------------------------------------------------
-# 2. Project paths
+# Paths
 # --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -32,9 +20,8 @@ UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 app.config["UPLOAD_FOLDER"] = str(UPLOAD_FOLDER)
 
-
 # --------------------------------------------------
-# 3. Settings
+# Settings
 # --------------------------------------------------
 
 IMAGE_SIZE = (128, 128)
@@ -48,9 +35,8 @@ CLASS_NAMES = [
     "Tomato___healthy"
 ]
 
-
 # --------------------------------------------------
-# 4. Load trained model
+# Load model
 # --------------------------------------------------
 
 print("Loading plant disease model...")
@@ -61,7 +47,7 @@ print("Model loaded successfully!")
 
 
 # --------------------------------------------------
-# 5. Home page
+# Home
 # --------------------------------------------------
 
 @app.route("/")
@@ -70,77 +56,118 @@ def home():
 
 
 # --------------------------------------------------
-# 6. Prediction
+# Prediction
 # --------------------------------------------------
 
 @app.route("/predict", methods=["POST"])
 def predict():
 
-    if "file" not in request.files:
-        return render_template(
-            "index.html",
-            error="Please select an image."
+    try:
+
+        print("Prediction request received")
+
+        if "file" not in request.files:
+            return render_template(
+                "index.html",
+                error="Please select an image."
+            )
+
+        file = request.files["file"]
+
+        if file.filename == "":
+            return render_template(
+                "index.html",
+                error="Please select an image."
+            )
+
+        # Save image
+        filename = file.filename
+        image_path = UPLOAD_FOLDER / filename
+
+        file.save(image_path)
+
+        print("Image saved:", filename)
+
+        # Open image
+        image = Image.open(image_path).convert("RGB")
+
+        # Resize
+        image = image.resize(IMAGE_SIZE)
+
+        # Convert to float32
+        image_array = np.asarray(
+            image,
+            dtype=np.float32
         )
 
-    file = request.files["file"]
+        # Normalize
+        image_array = image_array / 255.0
 
-    if file.filename == "":
-        return render_template(
-            "index.html",
-            error="Please select an image."
+        # Add batch dimension
+        image_array = np.expand_dims(
+            image_array,
+            axis=0
         )
 
-    # Save uploaded image
-    filename = file.filename
-    image_path = UPLOAD_FOLDER / filename
+        print("Starting prediction...")
 
-    file.save(image_path)
+        # Prediction
+        predictions = model.predict(
+            image_array,
+            verbose=0
+        )
 
-    # Open image
-    image = Image.open(image_path).convert("RGB")
+        print("Prediction completed")
 
-    # Resize image
-    image = image.resize(IMAGE_SIZE)
+        predicted_index = int(
+            np.argmax(predictions[0])
+        )
 
-    # Convert to NumPy array
-    image_array = np.array(image)
+        predicted_class = CLASS_NAMES[predicted_index]
 
-    # Add batch dimension
-    image_array = np.expand_dims(image_array, axis=0)
+        confidence = float(
+            predictions[0][predicted_index] * 100
+        )
 
-    # Prediction
-    predictions = model.predict(
-        image_array,
-        verbose=0
-    )
+        disease_name = predicted_class.replace(
+            "___",
+            " - "
+        ).replace(
+            "_",
+            " "
+        )
 
-    predicted_index = np.argmax(predictions[0])
+        print("Prediction:", disease_name)
+        print("Confidence:", confidence)
 
-    predicted_class = CLASS_NAMES[predicted_index]
+        return render_template(
+            "index.html",
+            prediction=disease_name,
+            confidence=round(confidence, 2),
+            image_path=f"/static/uploads/{filename}"
+        )
 
-    confidence = predictions[0][predicted_index] * 100
+    except Exception as e:
 
-    # Make class name user-friendly
-    disease_name = predicted_class.replace(
-        "___",
-        " - "
-    ).replace(
-        "_",
-        " "
-    )
+        print("ERROR:", str(e))
 
-    return render_template(
-        "index.html",
-        prediction=disease_name,
-        confidence=round(confidence, 2),
-        image_path=f"/static/uploads/{filename}"
-    )
+        return render_template(
+            "index.html",
+            error="Prediction failed. Please try another image."
+        )
 
 
 # --------------------------------------------------
-# 7. Run application
+# Run
 # --------------------------------------------------
 
 if __name__ == "__main__":
-    import os
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+
+    port = int(
+        os.environ.get("PORT", 5000)
+    )
+
+    app.run(
+        host="0.0.0.0",
+        port=port
+    )
