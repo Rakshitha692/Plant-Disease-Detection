@@ -64,56 +64,41 @@ def home():
 # --------------------------------------------------
 # 6. Prediction
 # --------------------------------------------------
-
 @app.route("/predict", methods=["POST"])
 def predict():
 
+    if "file" not in request.files:
+        return render_template(
+            "index.html",
+            error="Please select an image."
+        )
+
+    file = request.files["file"]
+
+    if file.filename == "":
+        return render_template(
+            "index.html",
+            error="Please select an image."
+        )
+
     try:
-        if "file" not in request.files:
-            return render_template(
-                "index.html",
-                error="Please select an image."
-            )
-
-        file = request.files["file"]
-
-        if file.filename == "":
-            return render_template(
-                "index.html",
-                error="Please select an image."
-            )
-
-        # Save uploaded image
-        filename = file.filename
-        image_path = UPLOAD_FOLDER / filename
-        file.save(image_path)
-
-        print("Image uploaded:", filename)
-
-        # Open image
-        image = Image.open(image_path).convert("RGB")
+        # Open uploaded image directly
+        image = Image.open(file.stream).convert("RGB")
 
         # Resize image
         image = image.resize(IMAGE_SIZE)
 
-        # Convert to NumPy array
+        # Convert image to NumPy array
         image_array = np.array(image, dtype=np.float32)
-
-        # Normalize pixels
-        image_array = image_array / 255.0
 
         # Add batch dimension
         image_array = np.expand_dims(image_array, axis=0)
-
-        print("Starting prediction...")
 
         # Prediction
         predictions = model.predict(
             image_array,
             verbose=0
         )
-
-        print("Prediction completed!")
 
         predicted_index = int(np.argmax(predictions[0]))
 
@@ -123,6 +108,7 @@ def predict():
             predictions[0][predicted_index] * 100
         )
 
+        # User-friendly name
         disease_name = predicted_class.replace(
             "___",
             " - "
@@ -131,8 +117,10 @@ def predict():
             " "
         )
 
-        print("Prediction:", disease_name)
-        print("Confidence:", confidence)
+        # Save image for displaying result
+        filename = file.filename
+        image_path = UPLOAD_FOLDER / filename
+        image.save(image_path)
 
         return render_template(
             "index.html",
@@ -143,11 +131,11 @@ def predict():
 
     except Exception as e:
 
-        print("PREDICTION ERROR:", str(e))
+        print("Prediction error:", str(e))
 
         return render_template(
             "index.html",
-            error="Prediction failed. Please try another image."
+            error="Unable to process the image. Please try another image."
         )
 
 # --------------------------------------------------
